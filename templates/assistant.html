@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% block title %}AI Assistant{% endblock %}{% block page_heading %}AI Assistant{% endblock %}
+{% block content %}<section class="panel">
+<h2>Ask TalentDesk</h2><p class="muted">Try: “Find the top 5 candidates for job 1” or “What can you do?”</p>
+{% for m in messages %}<p><b>You:</b> {{ m.question }}</p><div style="white-space:pre-wrap;margin-bottom:24px">{{ m.answer }}</div>{% else %}<div class="empty">No conversation yet.</div>{% endfor %}
+<form method="post" class="form-stack" id="latest"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<input class="input" name="message" maxlength="500" placeholder="Type your question" required autofocus><button class="btn btn-primary">Send</button></form>
+</section>{% endblock %}

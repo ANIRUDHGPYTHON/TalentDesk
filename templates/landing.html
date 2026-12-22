@@ -1,0 +1,9 @@
+{% extends "base.html" %}{% block title %}Recruitment, with clarity{% endblock %}
+{% block content %}
+<section class="hero">
+  <div class="hero-copy"><span class="pill">RECRUITMENT WORKSPACE</span><h1>Find the right talent.<br><em>Make better decisions.</em></h1><p>One workspace for job requirements, resume review, transparent skill matching and candidate progress.</p><div class="hero-actions"><a class="btn btn-primary btn-lg" href="{{ url_for('register') }}">Create HR workspace →</a><a class="text-link" href="{{ url_for('login') }}">Already have an account? Sign in</a></div><div class="trust-row"><span>✓ Human-led decisions</span><span>✓ Explainable matching</span><span>✓ Candidate data controls</span></div></div>
+  <div class="hero-art"><div class="art-card"><div class="art-head"><span>Candidate fit overview</span><span class="live-dot">● LIVE</span></div><div class="art-score"><div><small>SKILL ALIGNMENT</small><strong>82<span>%</span></strong><small>Illustrative score</small></div><div class="ring"></div></div><div class="art-line"><span>Python</span><b>Matched</b></div><div class="art-line"><span>SQL</span><b>Matched</b></div><div class="art-line"><span>Machine learning</span><i>Gap identified</i></div><div class="art-foot">AI-assisted · HR decides</div></div><div class="floating-note">↗ Candidate comparison</div></div>
+</section>
+<section class="feature-strip"><div><b>01</b><span>Structured candidate profiles</span></div><div><b>02</b><span>Transparent skill matching</span></div><div><b>03</b><span>Recruitment pipeline</span></div><div><b>04</b><span>Audit-ready activity</span></div></section>
+<section class="public-bottom"><div><span class="eyebrow">BUILT FOR PEOPLE TEAMS</span><h2>From application to decision,<br>with context at every step.</h2></div><p>TalentDesk is a configurable recruitment workflow starter. Matching scores are explainable indicators—not automated hiring decisions.</p></section>
+{% endblock %}

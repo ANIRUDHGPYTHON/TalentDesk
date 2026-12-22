@@ -1,0 +1,10 @@
+{% extends "base.html" %}{% block title %}{{ 'Create account' if mode=='register' else 'Sign in' }}{% endblock %}
+{% block content %}
+<div class="auth-wrap"><div class="auth-aside"><span class="pill">TALENTDESK WORKSPACE</span><h1>{{ 'Build your hiring workspace.' if mode=='register' else 'Welcome back.' }}</h1><p>Keep candidate information, job criteria and recruitment activity organized in one place.</p><div class="auth-points"><span>✓ Explainable skill matching</span><span>✓ Candidate history and comparison</span><span>✓ Human-controlled hiring stages</span></div></div>
+<div class="auth-card"><span class="eyebrow">{{ 'GET STARTED' if mode=='register' else 'SECURE ACCESS' }}</span><h2>{{ 'Create your account' if mode=='register' else 'Sign in to TalentDesk' }}</h2><p class="muted">{{ 'Use your work details to create a recruiter account.' if mode=='register' else 'Enter your registered email and password.' }}</p>
+<form method="post" class="form-stack">{{ form.hidden_tag() }}
+{% for field in form if field.name not in ['csrf_token','submit'] %}<label>{{ field.label }}{{ field(class_='input', placeholder=field.label.text) }}{% for error in field.errors %}<small class="field-error">{{ error }}</small>{% endfor %}</label>{% endfor %}
+<button class="btn btn-primary btn-block" type="submit">{{ 'Create account' if mode=='register' else 'Sign in' }} →</button></form>
+<div class="auth-switch">{% if mode=='register' %}Already registered? <a href="{{ url_for('login') }}">Sign in</a>{% else %}New to TalentDesk? <a href="{{ url_for('register') }}">Create an account</a>{% endif %}</div>
+<p class="fine-print">For a real organization, have an administrator review access and security settings before uploading candidate data.</p></div></div>
+{% endblock %}

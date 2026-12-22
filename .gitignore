@@ -1,0 +1,9 @@
+.env
+.venv/
+__pycache__/
+*.py[cod]
+*.db
+private_uploads/
+instance/
+.pytest_cache/
+.DS_Store

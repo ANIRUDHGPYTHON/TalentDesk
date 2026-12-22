@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}TalentDesk{% endblock %} · TalentDesk</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+{% if current_user.is_authenticated %}
+<div class="app-shell">
+  <aside class="sidebar">
+    <a class="brand" href="{{ url_for('dashboard') }}"><span class="brand-mark">T</span><span>TalentDesk<small>RECRUITMENT INTELLIGENCE</small></span></a>
+    <div class="nav-label">WORKSPACE</div>
+    <nav>
+      <a href="{{ url_for('dashboard') }}">▦ <span>Overview</span></a>
+      <a href="{{ url_for('assistant') }}">✦ <span>AI Assistant</span></a>
+      <a href="{{ url_for('jobs') }}">▤ <span>Jobs</span></a>
+      <a href="{{ url_for('candidates') }}">♙ <span>Candidates</span></a>
+      <a href="{{ url_for('compare') }}">⇄ <span>Compare talent</span></a>
+      <a href="{{ url_for('interviews') }}">▣ <span>Interviews</span></a>
+      <a href="{{ url_for('analytics') }}">▥ <span>Analytics</span></a>
+    </nav>
+    {% if current_user.role in ['admin','hr_manager'] %}
+    <div class="nav-label">GOVERNANCE</div>
+    <nav><a href="{{ url_for('audit') }}">◷ <span>Audit log</span></a></nav>
+    {% endif %}
+    {% if current_user.role == 'admin' %}
+    <nav><a href="{{ url_for('admin_users') }}">⚙ <span>User access</span></a></nav>
+    {% endif %}
+    <div class="sidebar-bottom">
+      <div class="user-chip"><div class="avatar">{{ current_user.name[:1]|upper }}</div><div><b>{{ current_user.name }}</b><small>{{ current_user.role|replace('_',' ')|title }}</small></div></div>
+      <form method="post" action="{{ url_for('logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="logout">↗ Sign out</button></form>
+    </div>
+  </aside>
+  <main class="main-area">
+    <header class="topbar"><div><span class="eyebrow">TALENT OPERATIONS</span><strong>{% block page_heading %}Workspace{% endblock %}</strong></div><div class="top-user">{{ current_user.name }} <span class="avatar small">{{ current_user.name[:1]|upper }}</span></div></header>
+    <section class="content">
+{% else %}
+<main class="public-shell">
+  <header class="public-nav"><a class="brand" href="{{ url_for('index') }}"><span class="brand-mark">T</span><span>TalentDesk<small>RECRUITMENT INTELLIGENCE</small></span></a><div><a class="btn btn-ghost" href="{{ url_for('login') }}">Sign in</a><a class="btn btn-primary" href="{{ url_for('register') }}">Create account</a></div></header>
+{% endif %}
+{% with messages = get_flashed_messages(with_categories=true) %}
+{% if messages %}<div class="flash-stack">{% for category, message in messages %}<div class="flash {{ category }}">{{ message }}</div>{% endfor %}</div>{% endif %}
+{% endwith %}
+{% block content %}{% endblock %}
+{% if current_user.is_authenticated %}
+    </section>
+  </main>
+</div>
+{% else %}
+</main>
+{% endif %}
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body></html>
