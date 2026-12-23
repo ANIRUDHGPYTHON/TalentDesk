@@ -1,3 +1,5 @@
+import csv
+import io
 import os
 from datetime import datetime, date, time
 from functools import wraps
@@ -13,11 +15,11 @@ from flask_wtf.csrf import CSRFProtect
 from wtforms import StringField, PasswordField, SubmitField, TextAreaField, SelectField, DateField, TimeField
 from wtforms.validators import DataRequired, Email, Length, EqualTo, Optional
 from dotenv import load_dotenv
-from sqlalchemy import func, or_
+from sqlalchemy import func, or_, event
 
 from services.resume_parser import extract_text
 from services.matcher import analyze_match, extract_skills
-from services.assistant import reply
+from services.agent import ask
 from services.report_service import candidate_pdf
 
 load_dotenv()
@@ -38,11 +40,19 @@ app.config.update(
 )
 db = SQLAlchemy(app)
 csrf = CSRFProtect(app)
+
+def _sqlite_setup(conn, _):
+    if type(conn).__module__.startswith("sqlite3"):
+        conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute("PRAGMA busy_timeout=15000")
+
+with app.app_context():
+    event.listen(db.engine, "connect", _sqlite_setup)
 login_manager = LoginManager(app)
 login_manager.login_view = "login"
 login_manager.login_message_category = "warning"
 
-ALLOWED_EXTENSIONS = {"pdf"}
+ALLOWED_EXTENSIONS = {"pdf", "docx", "png", "jpg", "jpeg"}
 STATUSES = ["New", "Screening", "Shortlisted", "Interview Scheduled", "Interviewed", "Selected", "Rejected", "Withdrawn"]
 
 class User(UserMixin, db.Model):
@@ -171,7 +181,8 @@ class CandidateForm(FlaskForm):
 
 @login_manager.user_loader
 def load_user(user_id):
-    return db.session.get(User, int(user_id))
+    user = db.session.get(User, int(user_id))
+    return user if user and user.active else None
 
 def log_action(action, entity_type, entity_id=None, detail=""):
     db.session.add(AuditLog(actor_id=current_user.id if current_user.is_authenticated else None,
@@ -212,9 +223,16 @@ def register():
             flash("An account with that email already exists.", "danger")
         else:
             user = User(name=form.name.data.strip(), email=form.email.data.lower(), role="recruiter")
+            first = User.query.count() == 0
+            user.role, user.active = ("admin" if first else "recruiter"), first
             user.set_password(form.password.data)
             db.session.add(user)
             db.session.commit()
+            if not first:
+                log_action("registered", "user", user.id)
+                db.session.commit()
+                flash("Account created. An administrator must approve it before you can sign in.", "success")
+                return redirect(url_for("login"))
             login_user(user)
             log_action("registered", "user", user.id)
             db.session.commit()
@@ -252,15 +270,19 @@ def assistant():
     if request.method == "POST":
         question = request.form.get("message", "").strip()[:500]
         if question:
-            last = mine.first()
-            people = []
-            for c in Candidate.query.all():
-                resume = latest_resume(c.id)
-                people.append((c, resume.extracted_text if resume else ""))
-            answer, job_id = reply(question, Job.query.filter_by(active=True).all(), people,
-                                   {i.candidate_id for i in Interview.query.all()}, last.job_id if last else None)
-            db.session.add(ChatMessage(user_id=current_user.id, question=question, answer=answer, job_id=job_id))
-            log_action("assistant_query", "user", current_user.id)
+            recent = mine.limit(4).all()[::-1]
+            history = [(m.question, m.answer) for m in recent]
+            last_job = recent[-1].job_id if recent else None
+            texts = {r.candidate_id: r.extracted_text for r in ResumeVersion.query.order_by(ResumeVersion.uploaded_at).all()}
+            people = [(c, texts.get(c.id, "")) for c in Candidate.query.all()]
+            jobs = Job.query.filter_by(active=True).all()
+            seen = {i.candidate_id for i in Interview.query.all()}
+            uid = current_user.id
+            db.session.close()  # free the database while the model thinks
+            answer, job_id, action = ask(question, history, jobs, people, seen, STATUSES, last_job)
+            session["action"] = action
+            db.session.add(ChatMessage(user_id=uid, question=question, answer=answer, job_id=job_id))
+            log_action("assistant_query", "user", uid)
             db.session.commit()
         return redirect(url_for("assistant", _anchor="latest"))
     return render_template("assistant.html", messages=mine.limit(20).all()[::-1])
@@ -318,6 +340,19 @@ def candidates():
     items = query.order_by(Candidate.created_at.desc()).all()
     return render_template("candidates.html", candidates=items, q=q, selected_status=status)
 
+@app.route("/candidates.csv")
+@login_required
+def candidates_csv():
+    out = io.StringIO()
+    writer = csv.writer(out)
+    writer.writerow(["ID", "Name", "Email", "Phone", "Status", "Education", "Location"])
+    safe = lambda v: "'" + v if v.startswith(("=", "+", "-", "@")) else v
+    for c in Candidate.query.order_by(Candidate.id).all():
+        writer.writerow([c.id] + [safe(v or "") for v in (c.full_name, c.email, c.phone, c.status, c.education, c.location)])
+    log_action("exported", "candidates")
+    db.session.commit()
+    return make_response(out.getvalue(), 200, {"Content-Type": "text/csv; charset=utf-8", "Content-Disposition": "attachment; filename=candidates.csv"})
+
 @app.route("/candidates/new", methods=["GET", "POST"])
 @login_required
 def candidate_new():
@@ -362,17 +397,17 @@ def upload_resume(candidate_id):
         flash("Confirm that the candidate has consented to resume processing before uploading.", "warning")
         return redirect(url_for("candidate_detail", candidate_id=c.id))
     if not file or not file.filename or not allowed_file(file.filename):
-        flash("Upload a PDF resume only.", "danger")
+        flash("Upload a PDF, DOCX, PNG or JPG resume.", "danger")
         return redirect(url_for("candidate_detail", candidate_id=c.id))
     safe_name = secure_filename(file.filename)
-    stored = f"{c.id}_{datetime.utcnow().strftime('%Y%m%d%H%M%S%f')}.pdf"
+    stored = f"{c.id}_{datetime.utcnow().strftime('%Y%m%d%H%M%S%f')}{Path(file.filename).suffix.lower()}"
     path = UPLOAD_DIR / stored
     file.save(path)
     try:
         text = extract_text(path)
     except Exception:
         path.unlink(missing_ok=True)
-        flash("Could not read this PDF. Ensure it is a text-based PDF, not a scanned image.", "danger")
+        flash("Could not read this file. Scans and images need Tesseract OCR installed.", "danger")
         return redirect(url_for("candidate_detail", candidate_id=c.id))
     version = ResumeVersion(candidate_id=c.id, filename=safe_name, stored_name=stored,
                             extracted_text=text[:100000], skills=", ".join(extract_skills(text)),
@@ -397,6 +432,7 @@ def update_status(candidate_id):
     if status == "Rejected" and not reason:
         flash("Please record a job-related rejection reason.", "warning")
         return redirect(url_for("candidate_detail", candidate_id=c.id))
+    session.pop("action", None)
     c.status = status
     c.rejection_reason = reason if status == "Rejected" else ""
     c.updated_at = datetime.utcnow()

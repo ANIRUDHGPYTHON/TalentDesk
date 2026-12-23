@@ -3,6 +3,7 @@
 __pycache__/
 *.py[cod]
 *.db
+*.db-*
 private_uploads/
 instance/
 .pytest_cache/
