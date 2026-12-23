@@ -85,6 +85,13 @@ All required skills are equally weighted. Preferred skills are displayed separat
 8. Create the initial admin in a secure one-off shell using `flask --app app create-admin`.
 9. Configure HTTPS, backups, monitoring, retention/deletion workflows and incident response before live use.
 
+## Deployment outline (Vercel demo)
+
+1. Import the GitHub repository into Vercel with the repository root as the project root. Vercel detects the Flask app in `app.py` and the Python version from `.python-version`.
+2. Set `SECRET_KEY` to a strong random value, `COOKIE_SECURE=1` and `FLASK_DEBUG=0` in the Vercel project environment.
+3. This app uses `/tmp/private_uploads` on Vercel so the read-only deployment bundle can start. Vercel's temporary filesystem is not durable, so uploaded files may disappear between invocations.
+4. The default SQLite database is not persistent on Vercel. Connect a managed PostgreSQL database and private object storage before using recruiter workflows or handling candidate data. Until then, treat the deployment as a landing-page demo only.
+
 ## Known limitations / production work required
 
 - No email verification, password reset, MFA, SSO, rate limiting or account lockout yet.

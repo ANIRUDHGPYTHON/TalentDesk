@@ -24,8 +24,8 @@ from services.report_service import candidate_pdf
 
 load_dotenv()
 BASE_DIR = Path(__file__).resolve().parent
-UPLOAD_DIR = BASE_DIR / "private_uploads"
-UPLOAD_DIR.mkdir(exist_ok=True)
+UPLOAD_DIR = Path("/tmp/private_uploads") if os.getenv("VERCEL") == "1" else BASE_DIR / "private_uploads"
+UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 app = Flask(__name__)
 app.config.update(
